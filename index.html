@@ -1911,7 +1911,7 @@ function ownerCodeAccessPage(message=""){const app=document.getElementById("app"
 async function verifyOwnerDashboardCode(){const input=document.getElementById("axOwnerAccessCode"),button=document.getElementById("axOwnerCodeSubmit"),code=String(input?.value||"").replace(/\D/g,"");if(!/^\d{6}$/.test(code)){ownerCodeAccessPage("Please enter the 6-digit auction code.");return}if(!sb){ownerCodeAccessPage("Cloud service is unavailable. Please try again.");return}button.disabled=true;button.textContent="Verifying code…";try{const {data,error}=await sb.rpc("auctionx_open_auction_by_code",{p_code:code});if(error)throw error;const row=Array.isArray(data)?data[0]:data;if(!row)throw new Error("That code doesn’t match. Please check it and try again.");const route=auctionLinkRoute();if(route?.type==="owners"&&String(row.id)!==String(route.id))throw new Error("That code belongs to a different auction. Check the code and try again.");const a={...row.data,_db_id:row.id,_owner_id:row.owner_id,_cloudUpdatedAt:row.updated_at,id:row.data?.id||Date.now()};S=a;const ix=AL.findIndex(x=>String(x._db_id)===String(a._db_id));if(ix>=0)AL[ix]=a;else AL.unshift(a);view="publicowners";render()}catch(e){ownerCodeAccessPage(/code|auction not found/i.test(e.message||"")?"That code doesn’t match. Please check it and try again.":"Could not verify the code right now. Please try again.")}}
 async function loadAuctionLinkRoute(){const r=auctionLinkRoute();if(!r||!sb)return;
  // Owner Dashboard links must always pass through the auction-code RPC before any auction data is fetched.
- if(r.type==="owners"){S=null;ownerCodeAccessPage();return}
+ if(r.type==="owners"){if(document.querySelector(".ax-code-page"))return;S=null;ownerCodeAccessPage();return}
  try{let a=AL.find(x=>String(x._db_id||x.id)===String(r.id));if(!a){const {data,error}=await sb.from("auctionx_auctions").select("id,owner_id,data,updated_at").eq("id",r.id).maybeSingle();if(error)throw error;if(!data)throw Error("Auction link not found or access is not public.");a={...data.data,_db_id:data.id,_owner_id:data.owner_id,_cloudUpdatedAt:data.updated_at};AL.unshift(a)}S=a;
  if(r.type==="manage"){if(!AUTH_USER){openCloudLogin();toast("Login with the Auction Owner account to manage this auction.");return}if(!isOwner(a)){view="detail";render();toast("Only this auction's Owner can manage it. Showing read-only auction.");return}view="detail";tab="teams";render();return}
  view=r.type==="teams"?"publicteams":"publiclive";render();
@@ -2373,6 +2373,8 @@ function axNormalizeAuctionRoles(auction){
   if(Array.isArray(auction.customAuctionOrder))auction.customAuctionOrder=auction.customAuctionOrder.map(x=>String(x).replace(/all\s*[-_]?\s*rounder/ig,"All-Rounder"));
 }
 function render(){
+  // Preserve the owner-code gate during asynchronous Supabase startup/auth refreshes.
+  if(auctionLinkRoute()?.type==="owners"&&view!=="publicowners"&&document.querySelector(".ax-code-page"))return;
   axNormalizeAuctionRoles(S);
   const app=$("app");
   const savedScroll=[...app.querySelectorAll(".tbl-scroll-wrap,.axo-table-wrap")].map((el,i)=>({i,left:el.scrollLeft}));
