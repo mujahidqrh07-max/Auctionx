@@ -4295,6 +4295,15 @@ body>.ax-player-edit-backdrop .ax-player-edit-dialog{width:min(520px,100%)!impor
   if(typeof basePm==='function'){
     window.pm=function(id){basePm.call(this,id);requestAnimationFrame(()=>requestAnimationFrame(placePlayerMenu));};
   }
+  const baseRender=window.render;
+  if(typeof baseRender==='function'&&!window.__axPlayerMenuRenderWrapped){
+    window.__axPlayerMenuRenderWrapped=true;
+    window.render=function(){
+      const result=baseRender.apply(this,arguments);
+      if(!document.querySelector('#playerResults > .prw > .pmenu'))document.getElementById('axPlayerMenuBackdrop')?.remove();
+      return result;
+    };
+  }
   window.addEventListener('resize',placePlayerMenu,{passive:true});
   window.addEventListener('scroll',placePlayerMenu,{passive:true,capture:true});
 
