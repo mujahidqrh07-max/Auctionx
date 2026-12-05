@@ -4273,19 +4273,23 @@ body>.ax-player-edit-backdrop .ax-player-edit-dialog{width:min(520px,100%)!impor
   function placePlayerMenu(){
     const menu=document.querySelector('#playerResults > .prw > .pmenu');
     if(!menu)return;
-    const card=menu.closest('.prw'),button=card?.querySelector('.mbtn');
-    if(!button)return;
     menu.classList.add('ax-player-menu-floating');
-    menu.style.position='fixed';menu.style.right='auto';menu.style.left='12px';menu.style.top='12px';
-    const br=button.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
-    const width=Math.min(264,vw-24);menu.style.width=width+'px';menu.style.maxWidth=(vw-24)+'px';
-    const mh=Math.min(menu.scrollHeight,Math.floor(vh*.70),420);menu.style.maxHeight=mh+'px';
-    let left=br.right-width;
-    left=Math.max(12,Math.min(vw-width-12,left));
-    let top=br.top;
-    if(top+mh>vh-12)top=br.bottom-mh;
-    top=Math.max(12,Math.min(vh-mh-12,top));
-    menu.style.left=left+'px';menu.style.top=top+'px';
+    let backdrop=document.getElementById('axPlayerMenuBackdrop');
+    if(!backdrop){
+      backdrop=document.createElement('div');
+      backdrop.id='axPlayerMenuBackdrop';
+      backdrop.className='ax-player-menu-backdrop';
+      backdrop.setAttribute('aria-hidden','true');
+      backdrop.addEventListener('click',()=>{if(typeof pmi!=='undefined'){pmi=-1;render();}});
+      document.body.appendChild(backdrop);
+    }
+    const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
+    const width=Math.min(380,Math.max(220,vw-24));
+    menu.style.position='fixed';menu.style.right='auto';menu.style.left='50%';
+    menu.style.top='auto';menu.style.bottom='calc(82px + env(safe-area-inset-bottom, 0px))';
+    menu.style.width=width+'px';menu.style.maxWidth=(vw-24)+'px';
+    menu.style.maxHeight=Math.min(Math.floor(vh*.55),420)+'px';
+    menu.style.transform='translateX(-50%)';
   }
   const basePm=window.pm;
   if(typeof basePm==='function'){
@@ -4567,4 +4571,27 @@ body>.ax-player-edit-backdrop .ax-player-edit-dialog{width:min(520px,100%)!impor
  #app #playerResults > .prw > span[style*="flex:1"] > b:first-child{font-size:15px!important}
  #app #playerResults > .prw > span[style*="flex:1"] .quick-player-category{width:82px!important;right:8px!important;bottom:8px!important;font-size:10px!important}
 }
+
+<style id="auctionx-player-action-sheet-and-photo-preview-fix">
+/* Player three-dot action sheet only. Player-card markup and layout remain unchanged. */
+.ax-player-menu-backdrop{
+  position:fixed!important;inset:0!important;background:rgba(2,10,20,.42)!important;
+  z-index:2147482998!important;backdrop-filter:blur(2px);
+}
+#app #playerResults > .prw > .pmenu.ax-player-menu-floating{
+  position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+  bottom:calc(82px + env(safe-area-inset-bottom,0px))!important;
+  transform:translateX(-50%)!important;width:min(380px,calc(100vw - 24px))!important;
+  max-width:calc(100vw - 24px)!important;max-height:min(55dvh,420px)!important;
+  overflow-y:auto!important;overscroll-behavior:contain!important;z-index:2147483000!important;
+  box-sizing:border-box!important;
+}
+/* Photo Studio: remove decorative checkerboard gutters around the actual crop canvas. */
+.ax-photo-canvas-wrap{
+  background:#10243b!important;
+}
+#axPhotoCanvas{
+  width:100%!important;height:auto!important;max-width:100%!important;max-height:320px!important;
+}
+</style>
 </style>
