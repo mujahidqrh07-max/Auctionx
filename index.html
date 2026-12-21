@@ -2162,8 +2162,11 @@ async function cloudSignIn(){
   AUTH_USER=data.user||data.session?.user||null;
   if(!AUTH_USER)throw new Error("Login succeeded, but the user session was not found.");
   IS_ADMIN=(AUTH_USER.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase();
-  closeCloudModal();await cloudPull();cloudStatus();render();
-  toast("Login successful.");
+  // Do not close the login dialog or claim success until the owner auction list
+  // has completed a successful cloud read on this device.
+  await cloudPull({throwOnError:true});
+  closeCloudModal();cloudStatus();render();
+  toast("Login successful. Your auctions are loaded.");
  }catch(e){toast("Login failed: "+(e.message||"Email or password is incorrect"))}
 }
 async function cloudResetPassword(){
@@ -2197,11 +2200,20 @@ async function cloudResendOtp(){
  }catch(e){toast("Could not resend code: "+(e.message||"Please try again."))}
 }
 async function cloudSignOut(){
- if(!sb)return;try{const {error}=await sb.auth.signOut();if(error)throw error;AUTH_USER=null;IS_ADMIN=false;AL=[];S=null;CLOUD_READY=false;closeCloudModal();cloudStatus();render();toast("Logged out successfully.")}
- catch(e){toast("Logout failed: "+(e.message||"Unknown error"))}
+ if(!sb)return;
+ try{
+  // Logout is local to this device; other devices remain signed in.
+  const {error}=await sb.auth.signOut({scope:"local"});if(error)throw error;
+  AUTH_USER=null;IS_ADMIN=false;AL=[];S=null;CLOUD_READY=false;AX_PENDING_CLOUD=false;
+  try{localStorage.removeItem("axLastUserId")}catch(e){}
+  try{if(CLOUD_CHANNEL){await sb.removeChannel(CLOUD_CHANNEL);CLOUD_CHANNEL=null}}catch(channelError){console.warn("Could not remove realtime channel",channelError)}
+  closeCloudModal();cloudStatus();render();
+  toast("Logged out from this device. Other devices remain signed in.");
+ }catch(e){toast("Logout failed: "+(e.message||"Unknown error"))}
 }
-async function cloudPull(){
- if(!sb)return;if(CLOUD_BUSY){CLOUD_PULL_PENDING=true;return}CLOUD_BUSY=true;CLOUD_PULL_PENDING=false;
+async function cloudPull(options={}){
+ if(!sb){if(options.throwOnError)throw new Error("Supabase client is unavailable.");return}
+ if(CLOUD_BUSY){CLOUD_PULL_PENDING=true;if(options.throwOnError)throw new Error("A cloud sync is already running. Please retry in a moment.");return}CLOUD_BUSY=true;CLOUD_PULL_PENDING=false;
  try{
   const {data,error}=await sb.from("auctionx_auctions")
    .select("id,owner_id,created_at,updated_at,name:data->>name,date:data->>date,per:data->>per,purse:data->>purse,visibility:data->>visibility,status:data->>status,local_id:data->>id")
@@ -2216,7 +2228,7 @@ async function cloudPull(){
   if(active){const cur=AL.find(a=>a._db_id===active._db_id);if(cur)S=cur;else if(active._db_id&&active.visibility==="private"){AL.unshift(active);S=active}else if(active._db_id&&!active._cloudSaving)S=null;}
   AL.filter(a=>!a.accessCode&&isOwner(a)).forEach(a=>{try{a.accessCode=localStorage.getItem(privateCodeKey(a))||""}catch(e){a.accessCode=""}});
   render();
- }catch(e){CLOUD_READY=false;console.warn("AuctionX cloud metadata read:",e.message);toast("Cloud sync error: "+e.message)}
+ }catch(e){CLOUD_READY=false;console.warn("AuctionX cloud metadata read:",e.message);if(options.throwOnError)throw e;toast("Cloud sync error: "+e.message)}
  finally{CLOUD_BUSY=false;window.__axPullFinished=true;cloudStatus();if(CLOUD_PULL_PENDING&&!(S&&S._cloudSaving))setTimeout(()=>cloudPull(),180)}
 }
 async function cloudSaveAuction(a,options={}){
