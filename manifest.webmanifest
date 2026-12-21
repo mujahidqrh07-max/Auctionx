@@ -1,0 +1,19 @@
+{
+  "name": "AuctionX — Build Your Dream Team",
+  "short_name": "AuctionX",
+  "description": "AuctionX live cricket auction management.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F1FBF9",
+  "theme_color": "#087E83",
+  "icons": [
+    {
+      "src": "./icons/auctionx.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
