@@ -2162,7 +2162,9 @@ async function cloudSignIn(){
   AUTH_USER=data.user||data.session?.user||null;
   if(!AUTH_USER)throw new Error("Login succeeded, but the user session was not found.");
   IS_ADMIN=(AUTH_USER.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase();
-  closeCloudModal();await cloudPull();cloudStatus();render();
+  closeCloudModal();cloudStatus();render();
+  const loaded=await cloudPull();
+  if(loaded===false){toast("Signed in, but auction list could not be loaded. Check cloud permissions or connection.");return;}
   toast("Login successful.");
  }catch(e){toast("Login failed: "+(e.message||"Email or password is incorrect"))}
 }
@@ -2216,7 +2218,8 @@ async function cloudPull(){
   if(active){const cur=AL.find(a=>a._db_id===active._db_id);if(cur)S=cur;else if(active._db_id&&active.visibility==="private"){AL.unshift(active);S=active}else if(active._db_id&&!active._cloudSaving)S=null;}
   AL.filter(a=>!a.accessCode&&isOwner(a)).forEach(a=>{try{a.accessCode=localStorage.getItem(privateCodeKey(a))||""}catch(e){a.accessCode=""}});
   render();
- }catch(e){CLOUD_READY=false;console.warn("AuctionX cloud metadata read:",e.message);toast("Cloud sync error: "+e.message)}
+  return true;
+ }catch(e){CLOUD_READY=false;console.warn("AuctionX cloud metadata read:",e.message);toast("Cloud sync error: "+e.message);return false}
  finally{CLOUD_BUSY=false;window.__axPullFinished=true;cloudStatus();if(CLOUD_PULL_PENDING&&!(S&&S._cloudSaving))setTimeout(()=>cloudPull(),180)}
 }
 async function cloudSaveAuction(a,options={}){
